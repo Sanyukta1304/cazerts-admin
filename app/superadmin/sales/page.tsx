@@ -371,7 +371,7 @@ export default function SuperAdminSalesPage() {
                   </div>
 
                   <p className="mt-9 text-xs font-semibold uppercase tracking-wider text-white/70">
-                    Total sales
+                    Net revenue
                   </p>
                   <p className="mt-1 font-display text-5xl font-extrabold tracking-tight md:text-7xl">
                     {inr.format(data.overall.revenue)}
@@ -475,7 +475,87 @@ export default function SuperAdminSalesPage() {
                 </div>
               </div>
             </motion.section>
+                        {/* REVENUE TABLE: total, discount, net */}
+            <motion.section
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.05 }}
+              className="overflow-hidden rounded-3xl border border-black/10 bg-white shadow-sm"
+            >
+              <div className="px-6 pb-3 pt-6">
+                <p className="font-display text-lg font-extrabold">
+                  Revenue breakdown
+                </p>
+                <p className="text-xs text-black/40">
+                  Net revenue = total revenue minus discounts.
+                </p>
+              </div>
 
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-y border-black/10 text-left text-xs uppercase tracking-wide text-black/40">
+                      <th className="px-6 py-3 font-semibold">Store</th>
+                      <th className="px-6 py-3 text-right font-semibold">Orders</th>
+                      <th className="px-6 py-3 text-right font-semibold">
+                        Total revenue
+                      </th>
+                      <th className="px-6 py-3 text-right font-semibold">
+                        Discount
+                      </th>
+                      <th className="px-6 py-3 text-right font-semibold">
+                        Net revenue
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.stores.map((s) => (
+                      <tr
+                        key={s.locationId}
+                        className="border-b border-black/5 hover:bg-black/[0.02]"
+                      >
+                        <td className="whitespace-nowrap px-6 py-4 font-bold">
+                          {s.name}
+                        </td>
+                        <td className="px-6 py-4 text-right text-black/60">
+                          {s.orders}
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-4 text-right font-semibold">
+                          {inr.format(s.gross)}
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-4 text-right font-semibold text-red-500">
+                          {s.discount > 0
+                            ? `- ${inr.format(s.discount)}`
+                            : inr.format(0)}
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-4 text-right font-extrabold text-[var(--color-magenta)]">
+                          {inr.format(s.revenue)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[var(--color-cream)]">
+                      <td className="px-6 py-4 font-extrabold">All stores</td>
+                      <td className="px-6 py-4 text-right font-bold">
+                        {data.overall.orders}
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-4 text-right font-extrabold">
+                        {inr.format(data.overall.gross)}
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-4 text-right font-extrabold text-red-500">
+                        {data.overall.discount > 0
+                          ? `- ${inr.format(data.overall.discount)}`
+                          : inr.format(0)}
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-4 text-right font-extrabold text-[var(--color-magenta)]">
+                        {inr.format(data.overall.revenue)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </motion.section>
             {/* CARDS 2-4: each store */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               {data.stores.map((s, i) => {
@@ -531,7 +611,7 @@ export default function SuperAdminSalesPage() {
                     </div>
 
                     <p className="mt-7 text-xs font-semibold uppercase tracking-wider text-black/35">
-                      Total sales
+                      Net revenue
                     </p>
                     <p
                       className={`mt-1 font-display text-4xl font-extrabold tracking-tight ${
@@ -566,7 +646,7 @@ export default function SuperAdminSalesPage() {
                     <div className="mt-5">
                       <div className="mb-1.5 flex items-center justify-between text-xs">
                         <span className="text-black/40">
-                          Share of total sales
+                          Share of Net revenue
                         </span>
                         <span className="font-bold">{s.share}%</span>
                       </div>
