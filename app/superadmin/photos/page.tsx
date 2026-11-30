@@ -2,13 +2,26 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ImagePlus, Loader2, Check, ChevronDown, ChevronUp, Trash2, Plus, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ImagePlus,
+  Loader2,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Trash2,
+  Plus,
+  X,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import {
   getAdminProducts,
   uploadProductImage,
   updateProductName,
   createProduct,
   deleteProduct,
+  setProductHidden,
   getProductGallery,
   addProductGalleryImage,
   deleteProductGalleryImage,
@@ -51,6 +64,9 @@ export default function SuperAdminPhotosPage() {
   // Delete confirm: null = not confirming, else the id of the product pending confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Hide / show on the main site
+  const [hidingId, setHidingId] = useState<string | null>(null);
 
   // "Add New Product" form
   const [showAddForm, setShowAddForm] = useState(false);
@@ -292,6 +308,24 @@ export default function SuperAdminPhotosPage() {
     }
   }
 
+  /* ---------------- Hide / show on main site ---------------- */
+
+  async function toggleHidden(product: AdminProduct) {
+    setError("");
+    setHidingId(product.id);
+    const next = !product.hidden;
+    try {
+      await setProductHidden(product.id, next);
+      setProducts((prev) =>
+        prev.map((p) => (p.id === product.id ? { ...p, hidden: next } : p))
+      );
+    } catch (err: any) {
+      setError(err?.message || "Couldn't update visibility. Please try again.");
+    } finally {
+      setHidingId(null);
+    }
+  }
+
   /* ---------------- Delete product ---------------- */
 
   function askDeleteProduct(productId: string) {
@@ -490,7 +524,8 @@ export default function SuperAdminPhotosPage() {
         <h1 className="font-display font-extrabold text-3xl md:text-4xl mb-2">Product Photos</h1>
         <p className="text-black/50 text-sm mb-8">
           Upload photos for products and category covers. Each photo opens in a crop window set to
-          the card's shape, so it fits exactly before it goes live on the website.
+          the card's shape, so it fits exactly before it goes live on the website. Use Hide to take
+          a product off the website without deleting it.
         </p>
 
         {error && (
@@ -607,91 +642,94 @@ export default function SuperAdminPhotosPage() {
                 const isDeletingCategory = deletingCategoryId === category.id;
 
                 return (
-                <div key={category.id} className="bg-white rounded-2xl overflow-hidden shadow-card relative">
-                  <div className="relative aspect-[3/4] bg-black/5">
-                    {category.imageUrl ? (
-                      <img
-                        src={category.imageUrl}
-                        alt={category.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-black/20 text-xs text-center px-2">
-                        No cover photo
-                      </div>
-                    )}
-                    {categoryUploadingId === category.id && (
-                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                        <Loader2 size={22} className="text-white animate-spin" />
-                      </div>
-                    )}
-
-                    {/* Delete trigger, top-left of the cover photo */}
-                    <button
-                      onClick={() => askDeleteCategory(category.id)}
-                      disabled={isDeletingCategory}
-                      className="absolute top-2 left-2 bg-white/90 text-red-600 rounded-full p-1.5 hover:bg-white transition disabled:opacity-50"
-                      aria-label={`Delete ${category.name}`}
-                    >
-                      {isDeletingCategory ? (
-                        <Loader2 size={13} className="animate-spin" />
+                  <div
+                    key={category.id}
+                    className="bg-white rounded-2xl overflow-hidden shadow-card relative"
+                  >
+                    <div className="relative aspect-[3/4] bg-black/5">
+                      {category.imageUrl ? (
+                        <img
+                          src={category.imageUrl}
+                          alt={category.name}
+                          className="w-full h-full object-cover"
+                        />
                       ) : (
-                        <Trash2 size={13} />
+                        <div className="w-full h-full flex items-center justify-center text-black/20 text-xs text-center px-2">
+                          No cover photo
+                        </div>
                       )}
-                    </button>
-                  </div>
+                      {categoryUploadingId === category.id && (
+                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                          <Loader2 size={22} className="text-white animate-spin" />
+                        </div>
+                      )}
 
-                  {/* Confirm delete overlay */}
-                  {isConfirmingCategoryDelete && (
-                    <div className="absolute inset-0 bg-white/95 flex flex-col items-center justify-center text-center p-3 z-10">
-                      <p className="font-bold text-xs mb-1">Delete "{category.name}"?</p>
-                      <p className="text-black/50 text-[10px] mb-3">
-                        Only works if it has no products left in it.
-                      </p>
-                      <div className="flex gap-1.5">
-                        <button
-                          onClick={cancelDeleteCategory}
-                          disabled={isDeletingCategory}
-                          className="px-3 py-1.5 rounded-full text-[10px] font-semibold bg-black/5 hover:bg-black/10 transition disabled:opacity-50"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          onClick={() => confirmDeleteCategory(category.id)}
-                          disabled={isDeletingCategory}
-                          className="px-3 py-1.5 rounded-full text-[10px] font-semibold bg-red-600 text-white hover:bg-red-700 transition disabled:opacity-50"
-                        >
-                          {isDeletingCategory ? "Deleting..." : "Delete"}
-                        </button>
-                      </div>
+                      {/* Delete trigger, top-left of the cover photo */}
+                      <button
+                        onClick={() => askDeleteCategory(category.id)}
+                        disabled={isDeletingCategory}
+                        className="absolute top-2 left-2 bg-white/90 text-red-600 rounded-full p-1.5 hover:bg-white transition disabled:opacity-50"
+                        aria-label={`Delete ${category.name}`}
+                      >
+                        {isDeletingCategory ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <Trash2 size={13} />
+                        )}
+                      </button>
                     </div>
-                  )}
 
-                  <div className="p-3">
-                    <p className="font-bold text-black text-xs mb-2 truncate">{category.name}</p>
-                    <input
-                      ref={(el) => {
-                        categoryInputRefs.current[category.id] = el;
-                      }}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        e.target.value = ""; // lets the same photo be picked again
-                        handleCategoryFileSelected(category, f);
-                      }}
-                    />
-                    <button
-                      onClick={() => triggerCategoryUpload(category.id)}
-                      disabled={categoryUploadingId === category.id}
-                      className="w-full inline-flex items-center justify-center gap-1 bg-black text-white text-[11px] font-semibold px-3 py-2 rounded-full hover:bg-black/80 transition disabled:opacity-50"
-                    >
-                      <ImagePlus size={12} />
-                      {category.imageUrl ? "Replace" : "Upload"}
-                    </button>
+                    {/* Confirm delete overlay */}
+                    {isConfirmingCategoryDelete && (
+                      <div className="absolute inset-0 bg-white/95 flex flex-col items-center justify-center text-center p-3 z-10">
+                        <p className="font-bold text-xs mb-1">Delete "{category.name}"?</p>
+                        <p className="text-black/50 text-[10px] mb-3">
+                          Only works if it has no products left in it.
+                        </p>
+                        <div className="flex gap-1.5">
+                          <button
+                            onClick={cancelDeleteCategory}
+                            disabled={isDeletingCategory}
+                            className="px-3 py-1.5 rounded-full text-[10px] font-semibold bg-black/5 hover:bg-black/10 transition disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            onClick={() => confirmDeleteCategory(category.id)}
+                            disabled={isDeletingCategory}
+                            className="px-3 py-1.5 rounded-full text-[10px] font-semibold bg-red-600 text-white hover:bg-red-700 transition disabled:opacity-50"
+                          >
+                            {isDeletingCategory ? "Deleting..." : "Delete"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="p-3">
+                      <p className="font-bold text-black text-xs mb-2 truncate">{category.name}</p>
+                      <input
+                        ref={(el) => {
+                          categoryInputRefs.current[category.id] = el;
+                        }}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = ""; // lets the same photo be picked again
+                          handleCategoryFileSelected(category, f);
+                        }}
+                      />
+                      <button
+                        onClick={() => triggerCategoryUpload(category.id)}
+                        disabled={categoryUploadingId === category.id}
+                        className="w-full inline-flex items-center justify-center gap-1 bg-black text-white text-[11px] font-semibold px-3 py-2 rounded-full hover:bg-black/80 transition disabled:opacity-50"
+                      >
+                        <ImagePlus size={12} />
+                        {category.imageUrl ? "Replace" : "Upload"}
+                      </button>
+                    </div>
                   </div>
-                </div>
                 );
               })}
 
@@ -773,10 +811,18 @@ export default function SuperAdminPhotosPage() {
                   const isExpanded = expandedId === product.id;
                   const isConfirmingDelete = confirmDeleteId === product.id;
                   const isDeleting = deletingId === product.id;
+                  const isHiding = hidingId === product.id;
 
                   return (
-                    <div key={product.id} className="bg-white rounded-3xl overflow-hidden shadow-card relative">
-                      <div className="relative aspect-[4/3] bg-black/5">
+                    <div
+                      key={product.id}
+                      className="bg-white rounded-3xl overflow-hidden shadow-card relative"
+                    >
+                      <div
+                        className={`relative aspect-[4/3] bg-black/5 ${
+                          product.hidden ? "opacity-50 grayscale" : ""
+                        }`}
+                      >
                         {product.imageUrl && !brokenImageIds.has(product.id) ? (
                           <img
                             src={product.imageUrl}
@@ -817,6 +863,12 @@ export default function SuperAdminPhotosPage() {
                             <Trash2 size={14} />
                           )}
                         </button>
+
+                        {product.hidden && (
+                          <span className="absolute bottom-3 left-3 bg-black text-white text-[10px] font-bold px-2.5 py-1 rounded-full">
+                            Hidden on website
+                          </span>
+                        )}
                       </div>
 
                       {/* Confirm delete overlay */}
@@ -901,6 +953,26 @@ export default function SuperAdminPhotosPage() {
                         >
                           <ImagePlus size={14} />
                           {product.imageUrl ? "Replace Main Photo" : "Upload Main Photo"}
+                        </button>
+
+                        {/* Hide / show on the main site */}
+                        <button
+                          onClick={() => toggleHidden(product)}
+                          disabled={isHiding}
+                          className={`w-full inline-flex items-center justify-center gap-2 text-xs font-semibold px-4 py-2.5 rounded-full transition disabled:opacity-50 mb-2 ${
+                            product.hidden
+                              ? "bg-[var(--color-magenta)] text-white hover:opacity-90"
+                              : "bg-black/5 text-black/70 hover:bg-black/10"
+                          }`}
+                        >
+                          {isHiding ? (
+                            <Loader2 size={14} className="animate-spin" />
+                          ) : product.hidden ? (
+                            <Eye size={14} />
+                          ) : (
+                            <EyeOff size={14} />
+                          )}
+                          {product.hidden ? "Show on website" : "Hide from website"}
                         </button>
 
                         <button
