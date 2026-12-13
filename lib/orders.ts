@@ -15,6 +15,9 @@ export type OrderItem = {
   category: string;
   qty: number;
   price: number;
+  // Set when this line was redeemed with crowns: the crowns it cost.
+  // Redeemed lines always have price 0.
+  crownCost?: number;
 };
 
 export type Order = {
@@ -31,6 +34,7 @@ export type Order = {
   createdAt: string;
   paidTotal?: number; // final amount paid (after discount)
   discount?: number; // promo discount in rupees
+  crownsSpent?: number; // crowns redeemed on this order
 };
 
 // Order the statuses move through when staff advance an order forward.

@@ -33,6 +33,7 @@ function mapRowToOrder(row: any): Order {
         category: i.category ?? "",
         qty: i.quantity,
         price: i.price,
+        crownCost: i.crown_redeemed ? Number(i.crown_cost) || 0 : undefined,
       })
     ),
     mode: row.order_mode,
@@ -41,6 +42,7 @@ function mapRowToOrder(row: any): Order {
     createdAt: row.created_at,
     paidTotal: row.total != null ? Number(row.total) : undefined,
     discount: Number(row.discount) || 0,
+    crownsSpent: Number(row.crowns_spent) || 0,
   };
 }
 
@@ -128,6 +130,47 @@ async function findOrCreateCustomerByPhone(
   return created.id;
 }
 
+// ============================================
+// Crown balance — same rule as the website:
+// crowns earned = 20% of lifetime spend (rounded), minus crowns already spent.
+// ============================================
+
+async function crownBalanceForCustomerId(customerId: string): Promise<number> {
+  const { data, error } = await supabase
+    .from("orders")
+    .select("total, crowns_spent")
+    .eq("customer_id", customerId);
+
+  if (error) {
+    console.error("Error reading crown balance:", error);
+    throw error;
+  }
+
+  const totalSpent = (data ?? []).reduce((sum, o: any) => sum + (Number(o.total) || 0), 0);
+  const redeemed = (data ?? []).reduce((sum, o: any) => sum + (Number(o.crowns_spent) || 0), 0);
+  const earned = Math.round(totalSpent * 0.2);
+
+  return Math.max(0, earned - redeemed);
+}
+
+// Crowns a customer can spend right now, looked up by phone number.
+// A phone with no account yet simply has 0 crowns.
+export async function getCrownBalanceByPhone(phone: string): Promise<number> {
+  const { data: customer, error } = await supabase
+    .from("customers")
+    .select("id")
+    .eq("phone", phone)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error finding customer for crowns:", error);
+    throw error;
+  }
+
+  if (!customer) return 0;
+  return crownBalanceForCustomerId(customer.id);
+}
+
 // Adds a new order (used by counter/pickup orders taken by staff).
 // Creates the order + order_items rows in Supabase, assigns a unique
 // bill number, and returns the final saved Order.
@@ -138,10 +181,21 @@ export async function addOrder(
   customerGender: CustomerGender,
   items: OrderItem[],
   mode: Order["mode"],
-  paymentMethod: PaymentMethod
+  paymentMethod: PaymentMethod,
+  crownsSpent: number = 0
 ): Promise<Order> {
   const customerId = await findOrCreateCustomerByPhone(customerPhone, customerName, customerGender);
+
+  // Re-check the crown balance right now, so crowns can't be overspent.
+  if (crownsSpent > 0) {
+    const balance = await crownBalanceForCustomerId(customerId);
+    if (crownsSpent > balance) {
+      throw new Error("NOT_ENOUGH_CROWNS");
+    }
+  }
+
   const billNo = await generateUniqueBillNo(locationId);
+  // Crown-redeemed lines have price 0, so they add nothing here.
   const total = items.reduce((sum, i) => sum + i.qty * i.price, 0);
 
   const { data: order, error: orderError } = await supabase
@@ -153,6 +207,7 @@ export async function addOrder(
       customer_name: customerName,
       status: "pending",
       total,
+      crowns_spent: crownsSpent,
       location_id: locationId,
       order_mode: mode,
       payment_method: paymentMethod,
@@ -166,13 +221,19 @@ export async function addOrder(
     throw orderError;
   }
 
-  const orderItems = items.map((item) => ({
-    order_id: order.id,
-    product_name: item.name,
-    category: item.category,
-    quantity: item.qty,
-    price: item.price,
-  }));
+  const orderItems = items.map((item) => {
+    const redeemed = (item.crownCost ?? 0) > 0;
+    return {
+      order_id: order.id,
+      // The name carries the label, so it shows on every screen.
+      product_name: redeemed ? `${item.name} (Crown redeemed)` : item.name,
+      category: item.category,
+      quantity: item.qty,
+      price: redeemed ? 0 : item.price,
+      crown_redeemed: redeemed,
+      crown_cost: redeemed ? item.crownCost ?? 0 : 0,
+    };
+  });
 
   const { error: itemsError } = await supabase.from("order_items").insert(orderItems);
 
@@ -193,6 +254,7 @@ export async function addOrder(
     paymentMethod,
     status: "pending",
     createdAt: order.created_at,
+    crownsSpent,
   };
 }
 
@@ -214,7 +276,17 @@ export async function createCounterOrder(
   customerPhone: string,
   items: OrderItem[],
   paymentMethod: PaymentMethod = "cash",
-  customerGender: CustomerGender = "male"
+  customerGender: CustomerGender = "male",
+  crownsSpent: number = 0
 ): Promise<Order> {
-  return addOrder(locationId, customerName, customerPhone, customerGender, items, "pickup", paymentMethod);
+  return addOrder(
+    locationId,
+    customerName,
+    customerPhone,
+    customerGender,
+    items,
+    "pickup",
+    paymentMethod,
+    crownsSpent
+  );
 }

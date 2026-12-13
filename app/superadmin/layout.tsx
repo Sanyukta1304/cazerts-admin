@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, FlaskConical, Image as ImageIcon, LogOut, Ticket } from "lucide-react";
+import { BarChart3, Crown, FlaskConical, Image as ImageIcon, LogOut, Ticket } from "lucide-react";
 import { SUPER_ADMIN_FLAG } from "@/lib/superadmin";
 
 const NAV = [
@@ -11,6 +11,7 @@ const NAV = [
   { label: "Photos", short: "Photos", href: "/superadmin/photos", icon: ImageIcon },
   { label: "Promo codes", short: "Promos", href: "/superadmin/promocodes", icon: Ticket },
   { label: "Raw material", short: "Raw", href: "/superadmin/raw-material", icon: FlaskConical },
+  { label: "Crown rewards", short: "Crowns", href: "/superadmin/crown-rewards", icon: Crown },
 ];
 
 export default function SuperAdminLayout({
