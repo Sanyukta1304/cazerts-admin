@@ -10,12 +10,13 @@ export type AdminProduct = {
   imageUrl: string | null;
   categoryId: string;
   categoryName: string;
+  hidden: boolean;
 };
 
 export async function getAdminProducts(): Promise<AdminProduct[]> {
   const { data, error } = await supabase
     .from("products")
-    .select("id, name, description, price, image_url, category_id, categories(name)")
+    .select("id, name, description, price, image_url, hidden, category_id, categories(name)")
     .order("name");
 
   if (error) {
@@ -29,6 +30,7 @@ export async function getAdminProducts(): Promise<AdminProduct[]> {
     description: p.description,
     price: p.price,
     imageUrl: p.image_url,
+    hidden: !!p.hidden,
     categoryId: p.category_id,
     categoryName: p.categories?.name ?? "Uncategorized",
   }));
@@ -208,6 +210,25 @@ export async function deleteProductGalleryImage(imageId: string): Promise<void> 
   }
 }
 
+// Hides or shows a product on the main site.
+export async function setProductHidden(productId: string, hidden: boolean): Promise<void> {
+  const { data: updated, error } = await supabase
+    .from("products")
+    .update({ hidden })
+    .eq("id", productId)
+    .select("id");
+
+  if (error) {
+    console.error("Error updating product visibility:", error);
+    throw error;
+  }
+  if (!updated || updated.length === 0) {
+    throw new Error(
+      "Couldn't change visibility (likely a permissions issue). Please check Supabase RLS policies on the products table."
+    );
+  }
+}
+
 // Renames a product in place — same "click to edit, saves immediately"
 // pattern as the photo upload above, just for the name field instead.
 export async function updateProductName(productId: string, name: string): Promise<void> {
@@ -257,7 +278,7 @@ export async function createProduct(input: {
       description: input.description.trim(),
       price: input.price,
     })
-    .select("id, name, description, price, image_url, category_id, categories(name)")
+    .select("id, name, description, price, image_url, hidden, category_id, categories(name)")
     .single();
 
   if (error) {
@@ -271,6 +292,7 @@ export async function createProduct(input: {
     description: data.description,
     price: data.price,
     imageUrl: data.image_url,
+    hidden: !!(data as any).hidden,
     categoryId: data.category_id,
     categoryName: (data as any).categories?.name ?? "Uncategorized",
   };
